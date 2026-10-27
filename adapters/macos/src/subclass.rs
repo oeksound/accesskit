@@ -15,7 +15,6 @@ use objc2_foundation::{NSArray, NSObject, NSPoint};
 use std::{
     cell::RefCell,
     ffi::{CString, c_void},
-    str::FromStr,
     sync::Mutex,
 };
 
@@ -148,7 +147,7 @@ fn subclass_of(prev_class: &'static AnyClass) -> &'static AnyClass {
         Some(entry) => entry.1,
         None => {
             let name = format!("AccessKitSubclassOf{}", prev_class.name().to_str().unwrap());
-            let mut builder = ClassBuilder::new(&CString::from_str(&name).unwrap(), prev_class).unwrap();
+            let mut builder = ClassBuilder::new_unique(&CString::from_str(&name).unwrap(), prev_class).unwrap();
             unsafe {
                 builder.add_method(
                     sel!(superclass),
