@@ -17,6 +17,7 @@ use std::{
     ffi::{CString, c_void},
     sync::Mutex,
 };
+use std::str::FromStr;
 
 use crate::{Adapter, event::QueuedEvents};
 
