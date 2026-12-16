@@ -297,14 +297,18 @@ impl TreeChangeHandler for EventGenerator {
                 notification: unsafe { NSAccessibilitySelectedTextChangedNotification },
             });
         }
-        if let Some(new_label) = new_wrapper.label() {
+
+        fn announcement_source(node: &NodeRef) -> Option<String> {
+            node.value().or_else(|| NodeWrapper(node).label())
+        }
+        if let Some(text) = announcement_source(new_node) {
             if new_node.live() != Live::Off
-                && (Some(&new_label) != old_wrapper.label().as_ref()
+                && (Some(&text) != announcement_source(old_node).as_ref()
                     || new_node.live() != old_node.live()
                     || old_filter_result != FilterResult::Include)
             {
                 self.events.push(QueuedEvent::live_region_announcement(
-                    new_label,
+                    text,
                     new_node.live(),
                 ));
             }
