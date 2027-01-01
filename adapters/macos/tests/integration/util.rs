@@ -32,6 +32,14 @@ impl Drop for NoTree {
     }
 }
 
+pub struct InitialTree(pub Option<TreeUpdate>);
+
+impl ActivationHandler for InitialTree {
+    fn request_initial_tree(&mut self) -> Option<TreeUpdate> {
+        self.0.take()
+    }
+}
+
 pub struct NoActions;
 
 impl ActionHandler for NoActions {
