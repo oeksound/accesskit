@@ -20,6 +20,7 @@ use crate::util::*;
 
 pub const TESTS: &[Test] = tests![
     the_view_is_subclassed,
+    classes_have_unique_names,
     querying_the_view_requests_the_tree,
     dropping_restores_the_view_class,
     dropping_releases_the_handlers,
@@ -81,6 +82,19 @@ fn the_view_is_subclassed() {
     let view = new_view();
     let (_adapter, _) = adapter_for(&view);
     assert_eq!(class_name(&view), "AccessKitSubclassOfNSView");
+}
+
+fn classes_have_unique_names() {
+    let view = new_view();
+    let (_adapter, _) = adapter_for(&view);
+    query_accessibility(&view);
+    for base_name in [
+        c"AccessKitNode",
+        c"AccessKitSubclassAssociatedObject",
+        c"AccessKitSubclassOfNSView",
+    ] {
+        assert!(AnyClass::get(base_name).is_none(), "{base_name:?}");
+    }
 }
 
 fn querying_the_view_requests_the_tree() {
