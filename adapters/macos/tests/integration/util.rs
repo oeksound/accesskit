@@ -45,5 +45,10 @@ pub fn new_view() -> Retained<NSView> {
 // KVO overrides the `class` method to hide its own subclass.
 pub fn class_name(view: &NSView) -> String {
     let object: &AnyObject = view;
-    object.class().name().to_str().unwrap().to_owned()
+    let name = object.class().name().to_str().unwrap();
+    // Ignore the random `_<16 hex digits>` suffix of our own subclasses.
+    name.rsplit_once('_')
+        .filter(|(_, suffix)| suffix.len() == 16 && suffix.bytes().all(|b| b.is_ascii_hexdigit()))
+        .map_or(name, |(base, _)| base)
+        .to_owned()
 }
