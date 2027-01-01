@@ -9,11 +9,12 @@ use std::{
     rc::Rc,
 };
 
+use accesskit::{Node, NodeId, Role, TreeId, TreeInfo, TreeUpdate};
 use accesskit_macos::SubclassingAdapter;
 use objc2::{msg_send, rc::Retained};
 use objc2::runtime::{AnyClass, AnyObject};
 use objc2_app_kit::NSView;
-use objc2_foundation::{NSArray, NSObject, NSPoint, NSString};
+use objc2_foundation::{NSArray, NSObject, NSPoint, NSRange, NSString};
 
 use crate::harness::{Test, tests};
 use crate::util::*;
@@ -27,6 +28,7 @@ pub const TESTS: &[Test] = tests![
     observers_can_be_removed_after_dropping,
     an_observed_view_can_get_a_new_adapter,
     a_view_observed_before_the_adapter_is_rejected,
+    a_view_without_a_window_has_nothing_at_a_point,
 ];
 
 fn adapter_for(view: &NSView) -> (SubclassingAdapter, Rc<HandlerEvents>) {
@@ -44,15 +46,9 @@ fn adapter_for(view: &NSView) -> (SubclassingAdapter, Rc<HandlerEvents>) {
 fn query_accessibility(view: &NSView) {
     let _: *mut NSArray<NSObject> = unsafe { msg_send![view, accessibilityChildren] };
     let _: *mut AnyObject = unsafe { msg_send![view, accessibilityFocusedUIElement] };
+    let _: *mut AnyObject = unsafe { msg_send![view, accessibilityHitTest: NSPoint::new(0., 0.)] };
     let superclass: &AnyClass = unsafe { msg_send![view, superclass] };
     assert_eq!(superclass.name().to_str().unwrap(), "NSResponder");
-}
-
-// The adapter can only hit test a view that is in a window, but the
-// fallback doesn't need one.
-fn query_accessibility_without_adapter(view: &NSView) {
-    query_accessibility(view);
-    let _: *mut AnyObject = unsafe { msg_send![view, accessibilityHitTest: NSPoint::new(0., 0.)] };
 }
 
 struct Observation {
@@ -96,7 +92,7 @@ fn dropping_restores_the_view_class() {
     let (adapter, _) = adapter_for(&view);
     drop(adapter);
     assert_eq!(class_name(&view), "NSView");
-    query_accessibility_without_adapter(&view);
+    query_accessibility(&view);
 }
 
 fn dropping_releases_the_handlers() {
@@ -132,11 +128,11 @@ fn observers_can_be_removed_after_dropping() {
         class_name(&view),
         "NSKVONotifying_AccessKitSubclassOfNSView"
     );
-    query_accessibility_without_adapter(&view);
+    query_accessibility(&view);
 
     stop_observing(&view, observation);
     assert_eq!(class_name(&view), "AccessKitSubclassOfNSView");
-    query_accessibility_without_adapter(&view);
+    query_accessibility(&view);
 }
 
 fn an_observed_view_can_get_a_new_adapter() {
@@ -173,5 +169,33 @@ fn a_view_observed_before_the_adapter_is_rejected() {
 
     stop_observing(&view, observation);
     assert_eq!(class_name(&view), "NSView");
-    query_accessibility_without_adapter(&view);
+    query_accessibility(&view);
+}
+
+fn a_view_without_a_window_has_nothing_at_a_point() {
+    let mut input = Node::new(Role::TextInput);
+    input.set_children([NodeId(1)]);
+    let tree = TreeUpdate {
+        nodes: vec![(NodeId(0), input), (NodeId(1), Node::new(Role::TextRun))],
+        tree: Some(TreeInfo::new(NodeId(0))),
+        tree_id: TreeId::ROOT,
+        focus: NodeId(0),
+    };
+    let view = new_view();
+    let _adapter = unsafe {
+        SubclassingAdapter::new(
+            &*view as *const NSView as *mut c_void,
+            InitialTree(Some(tree)),
+            NoActions,
+        )
+    };
+    let point = NSPoint::new(0., 0.);
+
+    let hit: *mut AnyObject = unsafe { msg_send![&*view, accessibilityHitTest: point] };
+    assert!(hit.is_null());
+
+    let children: Retained<NSArray<NSObject>> = unsafe { msg_send![&*view, accessibilityChildren] };
+    let range: NSRange =
+        unsafe { msg_send![&*children.objectAtIndex(0), accessibilityRangeForPosition: point] };
+    assert_eq!(range, NSRange::new(0, 0));
 }
